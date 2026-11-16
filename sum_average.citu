@@ -1,0 +1,14 @@
+// Example 2: sum of 1..10 and average using real
+int32 n medalo 10;
+int32 i medalo 1;
+int32 sum medalo 0;
+real avg;
+
+jabtak (i <= n) shro
+    sum medalo sum + i;
+    i medalo i + 1;
+khatam
+
+avg medalo sum / 10.0;
+likho(sum);
+likho(avg);

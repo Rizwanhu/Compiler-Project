@@ -1,0 +1,81 @@
+# 4. Intermediate File Formats
+
+Each stage writes a plain-text file: `prog.citu` -> `prog.tok` -> `prog.ast` -> `prog.sym` -> `prog.tac`.
+
+Input used in all examples below:
+```
+int32 i medalo 0;
+jabtak (i < 3) shro
+    i medalo i + 1;
+khatam
+```
+
+## 4.1 Lexer output: `.tok`
+One token per line: `line  column  TOKEN_TYPE  lexeme`. Ends with `EOF`.
+```
+1  1   KW_INT32    int32
+1  7   IDENT       i
+1  9   KW_MEDALO   medalo
+1  16  INT_LIT     0
+1  17  SEMI        ;
+2  1   KW_JABTAK   jabtak
+2  8   LPAREN      (
+2  9   IDENT       i
+2  11  LT          <
+2  13  INT_LIT     3
+2  14  RPAREN      )
+2  16  KW_SHRO     shro
+3  5   IDENT       i
+3  7   KW_MEDALO   medalo
+3  14  IDENT       i
+3  16  PLUS        +
+3  18  INT_LIT     1
+3  19  SEMI        ;
+4  1   KW_KHATAM   khatam
+5  1   EOF
+```
+Lexical errors: `line  column  ERROR  message` (pipeline stops).
+
+## 4.2 Parser output: `.ast`
+One node per line, 2 spaces of indentation per depth level: `Kind [text] @line`.
+```
+Program
+  VarDecl i : int32 @1
+    IntLit 0 @1
+  While @2
+    BinaryOp < @2
+      Var i @2
+      IntLit 3 @2
+    Block @2
+      Assign @3
+        Var i @3
+        BinaryOp + @3
+          Var i @3
+          IntLit 1 @3
+```
+Syntax errors go to stderr: `line:col: expected X, found Y`.
+
+## 4.3 Semantic output: `.sym` and annotated `.ast`
+Symbol table, tab-separated:
+```
+# name  type   kind    size  offset  line
+i       int32  scalar  4     0       1
+```
+Annotated AST = 4.2 with a type suffix on expressions, e.g. `BinaryOp + : int32 @3`.
+
+## 4.4 Intermediate code: `.tac`
+One instruction per line; labels end with `:`.
+```
+    i = 0
+L1:
+    t1 = i < 3
+    ifFalse t1 goto L2
+    t2 = i + 1
+    i = t2
+    goto L1
+L2:
+```
+Other forms: `x = a[i]`, `a[i] = x`, `print x`, `goto L3` (break jumps to the loop exit label).
+
+## 4.5 Final output
+Document the target file (assembly / bytecode / C) here if your compiler produces one.
