@@ -15,12 +15,21 @@ Run the lexer and parser for a Citu source file:
 python citu_compiler.py first_zero.citu
 ```
 
-This writes `first_zero.tok` and `first_zero.ast`. Use `--tokens` or `--ast`
-to print only one stage instead.
+This writes `first_zero.tok`, `first_zero.ast`, `first_zero.sym`, and
+`first_zero.typed.ast`. Use `--tokens` or `--ast` to print only one stage;
+use `--semantic` to print the symbol table and typed AST.
 
 Run the tests:
 
 ```powershell
 python -m unittest test_citu_compiler.py
+```
+
+The full pipeline also performs semantic analysis. It writes `.sym` and
+`.typed.ast` outputs after successful lexing, parsing, and type checking.
+Print the symbol table and typed AST directly with:
+
+```powershell
+python citu_compiler.py sum_average.citu --semantic
 ```
 
