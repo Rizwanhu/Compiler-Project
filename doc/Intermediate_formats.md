@@ -76,6 +76,8 @@ L1:
 L2:
 ```
 Other forms: `x = a[i]`, `a[i] = x`, `print x`, `goto L3` (break jumps to the loop exit label).
+Equality is rendered as `==` in TAC so it is distinct from assignment.
 
 ## 4.5 Final output
-Document the target file (assembly / bytecode / C) here if your compiler produces one.
+The current compiler phase ends at three-address code (`.tac`); target-specific
+assembly, bytecode, or C output is outside this phase.
