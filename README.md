@@ -1,4 +1,4 @@
-# Citu Compiler: Documentation
+# Citu Compiler
 
 | File | Submission item |
 |---|---|
@@ -7,17 +7,34 @@
 | 03_data_structures.md | 3. Data structures |
 | 04_intermediate_formats.md | 4. Intermediate file formats |
 
-## Lexer and Parser
+## Compiler stages
 
-Run the lexer and parser for a Citu source file:
+Run the compiler on a Citu source file:
 
 ```powershell
 python citu_compiler.py first_zero.citu
 ```
 
-This writes `first_zero.tok`, `first_zero.ast`, `first_zero.sym`, and
-`first_zero.typed.ast`. Use `--tokens` or `--ast` to print only one stage;
-use `--semantic` to print the symbol table and typed AST.
+The component package is organized by compiler responsibility:
+
+| Module | Responsibility |
+|---|---|
+| `citu_compiler/model.py` | Tokens, AST nodes, symbols, and compiler errors |
+| `citu_compiler/lexer.py` | Lexical analysis |
+| `citu_compiler/parser.py` | Parsing and AST construction |
+| `citu_compiler/semantic.py` | Type checking and symbol layout |
+| `citu_compiler/codegen.py` | Three-address code generation |
+| `citu_compiler/formatting.py` | Human-readable compiler output |
+| `citu_compiler/pipeline.py` | File-to-AST helper |
+| `citu_compiler/cli.py` | Command-line interface |
+
+The full pipeline writes `.tok`, `.ast`, `.sym`, `.typed.ast`, and `.tac`
+files. Use `--tokens`, `--ast`, or `--semantic` to print an earlier stage;
+use `--codegen` to print three-address code directly.
+
+```powershell
+python citu_compiler.py first_zero.citu --codegen
+```
 
 Run the tests:
 
@@ -25,9 +42,8 @@ Run the tests:
 python -m unittest test_citu_compiler.py
 ```
 
-The full pipeline also performs semantic analysis. It writes `.sym` and
-`.typed.ast` outputs after successful lexing, parsing, and type checking.
-Print the symbol table and typed AST directly with:
+The full pipeline performs semantic analysis before generating TAC. Print the
+symbol table and typed AST directly with:
 
 ```powershell
 python citu_compiler.py sum_average.citu --semantic
