@@ -2,9 +2,11 @@ import unittest
 from pathlib import Path
 
 from citu_compiler import (
+    CodeGenerator,
     CituLexError,
     CituSemanticError,
     CituSyntaxError,
+    format_tac,
     Lexer,
     Parser,
     SemanticAnalyzer,
@@ -95,6 +97,70 @@ class SemanticAnalyzerTests(unittest.TestCase):
             self.analyze_source("int32 values[2]; values[1.5] medalo 0;")
         with self.assertRaisesRegex(CituSemanticError, "positive size"):
             self.analyze_source("int32 values[0];")
+
+
+class CodeGeneratorTests(unittest.TestCase):
+    def generate_source(self, source):
+        ast = Parser(Lexer(source).tokenize()).parse()
+        SemanticAnalyzer().analyze(ast)
+        return format_tac(CodeGenerator().generate(ast))
+
+    def test_while_loop_generates_documented_three_address_code(self):
+        tac = self.generate_source(
+            "int32 i medalo 0;\n"
+            "jabtak (i < 3) shro\n"
+            "    i medalo i + 1;\n"
+            "khatam\n"
+        )
+        self.assertEqual(
+            tac,
+            "    i = 0\n"
+            "L1:\n"
+            "    t1 = i < 3\n"
+            "    ifFalse t1 goto L2\n"
+            "    t2 = i + 1\n"
+            "    i = t2\n"
+            "    goto L1\n"
+            "L2:",
+        )
+
+    def test_array_load_store_and_break_target_loop_exit(self):
+        tac = self.generate_source(
+            "int32 values[2]; int32 i medalo 0;\n"
+            "jabtak (i < 2) shro\n"
+            "    agar (values[i] = 0) shro\n"
+            "        values[i] medalo i;\n"
+            "        nikal;\n"
+            "    khatam\n"
+            "    i medalo i + 1;\n"
+            "khatam\n"
+        )
+        self.assertIn("    t2 = values[i]", tac)
+        self.assertIn("    t3 = t2 == 0", tac)
+        self.assertIn("    values[i] = i", tac)
+        self.assertIn("    goto L2", tac)
+        self.assertTrue(tac.endswith("L2:"))
+
+    def test_if_else_branches_have_distinct_targets(self):
+        tac = self.generate_source(
+            "int32 value medalo 1;\n"
+            "agar (value = 1) shro\n"
+            "    value medalo 2;\n"
+            "khatam warna shro\n"
+            "    value medalo 3;\n"
+            "khatam\n"
+        )
+        self.assertEqual(
+            tac,
+            "    value = 1\n"
+            "    t1 = value == 1\n"
+            "    ifFalse t1 goto L1\n"
+            "    value = 2\n"
+            "    goto L2\n"
+            "L1:\n"
+            "    value = 3\n"
+            "L2:",
+        )
 
 
 if __name__ == "__main__":
