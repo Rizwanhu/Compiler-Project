@@ -8,14 +8,15 @@ from typing import Optional
 from .codegen import CituCodeGenerationError, CodeGenerator, format_tac
 from .formatting import format_ast, format_symbols, format_tokens
 from .lexer import CituLexError, Lexer
+from .model import CituSyntaxError
+from .optimizer import TACOptimizer
 from .parser import Parser
 from .semantic import CituSemanticError, SemanticAnalyzer
-from .model import CituSyntaxError
 
 
 def main(argv: Optional[list[str]] = None) -> int:
     arg_parser = argparse.ArgumentParser(
-        description="Citu lexer, parser, semantic analyzer, and TAC generator"
+        description="Citu lexer, parser, semantic analyzer, TAC generator, and optimizer"
     )
     arg_parser.add_argument("input", help="Citu source file")
     output_group = arg_parser.add_mutually_exclusive_group()
@@ -26,6 +27,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     )
     output_group.add_argument(
         "--codegen", action="store_true", help="print generated three-address code"
+    )
+    output_group.add_argument(
+        "--optimized", action="store_true", help="print optimized three-address code"
     )
     args = arg_parser.parse_args(argv)
 
@@ -43,7 +47,9 @@ def main(argv: Optional[list[str]] = None) -> int:
             return 0
 
         symbols = SemanticAnalyzer().analyze(ast)
-        tac = format_tac(CodeGenerator().generate(ast))
+        instructions = CodeGenerator().generate(ast)
+        tac = format_tac(instructions)
+        optimized_tac = format_tac(TACOptimizer(symbols).optimize(instructions))
     except CituLexError as error:
         print(f"{error.line}:{error.column}: {error.message}", file=sys.stderr)
         return 1
@@ -57,6 +63,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(format_ast(ast))
     elif args.codegen:
         print(tac)
+    elif args.optimized:
+        print(optimized_tac)
     else:
         outputs = {
             input_path.with_suffix(".tok"): format_tokens(tokens),
@@ -64,6 +72,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             input_path.with_suffix(".sym"): format_symbols(symbols),
             input_path.with_suffix(".typed.ast"): format_ast(ast),
             input_path.with_suffix(".tac"): tac,
+            input_path.with_suffix(".opt.tac"): optimized_tac,
         }
         try:
             for output_path, content in outputs.items():

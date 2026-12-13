@@ -15,6 +15,7 @@ from .model import (
 from .parser import Parser, parse
 from .pipeline import compile_file
 from .semantic import SemanticAnalyzer, analyze
+from .optimizer import TACOptimizer, optimize_tac
 from .cli import main
 
 __all__ = [
@@ -32,6 +33,7 @@ __all__ = [
     "Parser",
     "SemanticAnalyzer",
     "Symbol",
+    "TACOptimizer",
     "TYPE_SIZE_BYTES",
     "TYPE_TOKENS",
     "Token",
@@ -46,4 +48,5 @@ __all__ = [
     "lex",
     "main",
     "parse",
+    "optimize_tac",
 ]
