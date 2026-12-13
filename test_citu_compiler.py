@@ -10,6 +10,7 @@ from citu_compiler import (
     Lexer,
     Parser,
     SemanticAnalyzer,
+    TACOptimizer,
     TokenType,
 )
 
@@ -160,6 +161,70 @@ class CodeGeneratorTests(unittest.TestCase):
             "L1:\n"
             "    value = 3\n"
             "L2:",
+        )
+
+    def test_temporary_names_do_not_collide_with_source_variables(self):
+        tac = self.generate_source("int32 t1; likho(1 + 2);")
+        self.assertIn("    t2 = 1 + 2", tac)
+
+
+class TACOptimizerTests(unittest.TestCase):
+    def optimize(self, *instructions):
+        return TACOptimizer().optimize(list(instructions))
+
+    def test_constant_folding_algebra_and_temporary_copy_propagation(self):
+        optimized = self.optimize(
+            "    t1 = 2 + 3",
+            "    t2 = t1 * 1",
+            "    answer = t2",
+            "    print answer",
+        )
+        self.assertEqual(optimized, ["    answer = 5", "    print answer"])
+
+    def test_integer_division_and_remainder_truncate_toward_zero(self):
+        optimized = self.optimize(
+            "    t1 = NEG 7",
+            "    t2 = t1 / 3",
+            "    t3 = t1 % 3",
+            "    print t2",
+            "    print t3",
+        )
+        self.assertEqual(optimized, ["    print -2", "    print -1"])
+
+    def test_copy_propagation_preserves_value_when_variable_is_reassigned(self):
+        optimized = self.optimize(
+            "    t1 = value",
+            "    t2 = t1",
+            "    value = 2",
+            "    print t2",
+        )
+        self.assertEqual(
+            optimized,
+            [
+                "    t1 = value",
+                "    t2 = value",
+                "    value = 2",
+                "    print t2",
+            ],
+        )
+
+    def test_aliases_are_materialized_before_control_flow(self):
+        optimized = self.optimize(
+            "    t1 = 1 + 2",
+            "    ifFalse t1 goto L1",
+            "    print t1",
+            "L1:",
+            "    print t1",
+        )
+        self.assertEqual(
+            optimized,
+            [
+                "    t1 = 3",
+                "    ifFalse t1 goto L1",
+                "    print t1",
+                "L1:",
+                "    print t1",
+            ],
         )
 
 
