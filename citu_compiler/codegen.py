@@ -18,6 +18,7 @@ class CodeGenerator:
     _next_temporary: int = 1
     _next_label: int = 1
     _loop_exit_labels: list[str] = field(default_factory=list)
+    _source_names: set[str] = field(default_factory=set)
 
     def generate(self, program: ASTNode) -> list[str]:
         if program.kind != NodeKind.PROGRAM:
@@ -26,14 +27,28 @@ class CodeGenerator:
         self._next_temporary = 1
         self._next_label = 1
         self._loop_exit_labels = []
+        self._source_names = self._declared_names(program)
         for node in program.children:
             self._statement(node)
         return list(self.instructions)
 
     def _temporary(self) -> str:
-        name = f"t{self._next_temporary}"
-        self._next_temporary += 1
-        return name
+        while True:
+            name = f"t{self._next_temporary}"
+            self._next_temporary += 1
+            if name not in self._source_names:
+                return name
+
+    @staticmethod
+    def _declared_names(program: ASTNode) -> set[str]:
+        names: set[str] = set()
+        pending = [program]
+        while pending:
+            node = pending.pop()
+            if node.kind == NodeKind.VAR_DECL:
+                names.add(node.text.split("[", 1)[0])
+            pending.extend(node.children)
+        return names
 
     def _label(self) -> str:
         name = f"L{self._next_label}"
