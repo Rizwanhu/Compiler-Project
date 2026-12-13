@@ -1,6 +1,6 @@
 # 4. Intermediate File Formats
 
-Each stage writes a plain-text file: `prog.citu` -> `prog.tok` -> `prog.ast` -> `prog.sym` -> `prog.tac`.
+Each stage writes a plain-text file: `prog.citu` -> `prog.tok` -> `prog.ast` -> `prog.sym` -> `prog.tac` -> `prog.opt.tac`.
 
 Input used in all examples below:
 ```
@@ -78,6 +78,22 @@ L2:
 Other forms: `x = a[i]`, `a[i] = x`, `print x`, `goto L3` (break jumps to the loop exit label).
 Equality is rendered as `==` in TAC so it is distinct from assignment.
 
-## 4.5 Final output
-The current compiler phase ends at three-address code (`.tac`); target-specific
-assembly, bytecode, or C output is outside this phase.
+## 4.5 Optimized intermediate code: `.opt.tac`
+The optimized file retains the TAC instruction format and applies local integer
+constant folding, basic algebraic identities, and temporary copy propagation.
+Copies are materialized at variable reassignments and control-flow boundaries
+to preserve values. The unoptimized `.tac` remains available for comparison.
+For example:
+```
+    t1 = 2 + 3
+    t2 = t1 * 1
+    print t2
+```
+becomes:
+```
+    print 5
+```
+
+## 4.6 Final output
+The current compiler phase ends at optimized three-address code (`.opt.tac`);
+target-specific assembly, bytecode, or C output is outside this phase.

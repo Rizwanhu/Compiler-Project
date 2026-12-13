@@ -24,16 +24,19 @@ The component package is organized by compiler responsibility:
 | `citu_compiler/parser.py` | Parsing and AST construction |
 | `citu_compiler/semantic.py` | Type checking and symbol layout |
 | `citu_compiler/codegen.py` | Three-address code generation |
+| `citu_compiler/optimizer.py` | Local TAC simplification and copy propagation |
 | `citu_compiler/formatting.py` | Human-readable compiler output |
 | `citu_compiler/pipeline.py` | File-to-AST helper |
 | `citu_compiler/cli.py` | Command-line interface |
 
-The full pipeline writes `.tok`, `.ast`, `.sym`, `.typed.ast`, and `.tac`
-files. Use `--tokens`, `--ast`, or `--semantic` to print an earlier stage;
-use `--codegen` to print three-address code directly.
+The full pipeline writes `.tok`, `.ast`, `.sym`, `.typed.ast`, `.tac`, and
+`.opt.tac` files. `.tac` preserves the generated code; `.opt.tac` contains the
+slightly optimized version. Use `--codegen` or `--optimized` to print either
+version directly.
 
 ```powershell
 python citu_compiler.py first_zero.citu --codegen
+python citu_compiler.py first_zero.citu --optimized
 ```
 
 Run the tests:
