@@ -94,6 +94,20 @@ becomes:
     print 5
 ```
 
-## 4.6 Final output
-The current compiler phase ends at optimized three-address code (`.opt.tac`);
-target-specific assembly, bytecode, or C output is outside this phase.
+## 4.6 Relocatable object: `.cobj`
+`--object` lowers optimized TAC to JSON instructions and includes the semantic
+symbol metadata needed by the runtime. Labels remain symbolic so they can be
+relocated by the linker. The format identifier is `citu-object-v1`.
+
+## 4.7 Linked executable: `.cxe`
+`--exe` or `--link` produces a JSON executable with format identifier
+`citu-executable-v1`. The linker combines object instructions, makes labels
+unique, relocates compiler temporaries, resolves jumps to instruction
+positions, and rejects duplicate global symbols or unresolved labels.
+
+The `.cxe` format targets the included Citu virtual machine, not a native
+operating-system executable. Run it with
+`python citu_compiler.py program.cxe --execute`, or build and execute directly
+with `python citu_compiler.py program.citu --run`. See
+[Running_and_testing.md](Running_and_testing.md) for all user-facing commands
+and expected example output.

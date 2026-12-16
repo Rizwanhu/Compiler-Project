@@ -1,17 +1,26 @@
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from citu_compiler import (
     CodeGenerator,
+    CituExecutionError,
+    CituLinkError,
     CituLexError,
     CituSemanticError,
     CituSyntaxError,
+    execute,
     format_tac,
+    generate_object,
     Lexer,
+    link_objects,
     Parser,
     SemanticAnalyzer,
     TACOptimizer,
     TokenType,
+    main,
 )
 
 
@@ -226,6 +235,98 @@ class TACOptimizerTests(unittest.TestCase):
                 "    print t1",
             ],
         )
+
+
+class ExecutableTests(unittest.TestCase):
+    @staticmethod
+    def compile_object(source):
+        ast = Parser(Lexer(source).tokenize()).parse()
+        symbols = SemanticAnalyzer().analyze(ast)
+        instructions = CodeGenerator().generate(ast)
+        optimized = TACOptimizer(symbols).optimize(instructions)
+        return generate_object(optimized, symbols)
+
+    def test_array_loop_generates_and_runs_linked_executable(self):
+        with open("first_zero.citu", encoding="utf-8") as source_file:
+            obj = self.compile_object(source_file.read())
+        executable = link_objects([obj])
+        output = []
+
+        execute(executable, output.append)
+
+        self.assertEqual(output, ["2"])
+
+    def test_linker_relocates_labels_and_temporaries_between_objects(self):
+        first = self.compile_object(
+            "int32 first medalo 0;\n"
+            "jabtak (first < 2) shro\n"
+            "    first medalo first + 1;\n"
+            "khatam\n"
+            "likho(first);\n"
+        )
+        second = self.compile_object(
+            "int32 second medalo 0;\n"
+            "jabtak (second < 3) shro\n"
+            "    second medalo second + 1;\n"
+            "khatam\n"
+            "likho(second);\n"
+        )
+        output = []
+
+        execute(link_objects([first, second]), output.append)
+
+        self.assertEqual(output, ["2", "3"])
+
+    def test_linker_rejects_duplicate_global_symbols(self):
+        first = self.compile_object("int32 value medalo 1;")
+        second = self.compile_object("int32 value medalo 2;")
+        with self.assertRaisesRegex(CituLinkError, "duplicate symbol 'value'"):
+            link_objects([first, second])
+        with self.assertRaisesRegex(CituLinkError, "not a JSON object"):
+            link_objects([[]])
+
+    def test_runtime_reports_array_bounds_and_division_errors(self):
+        out_of_bounds = self.compile_object(
+            "int32 values[1]; likho(values[1]);"
+        )
+        with self.assertRaisesRegex(CituExecutionError, "out of bounds"):
+            execute(link_objects([out_of_bounds]), lambda _value: None)
+
+        divide_by_zero = self.compile_object("likho(1 / 0);")
+        with self.assertRaisesRegex(CituExecutionError, "division by zero"):
+            execute(link_objects([divide_by_zero]), lambda _value: None)
+        with self.assertRaisesRegex(CituExecutionError, "not a JSON object"):
+            execute([], lambda _value: None)
+
+    def test_runtime_handles_real_unary_and_character_values(self):
+        obj = self.compile_object(
+            "real measurement medalo -1.5;\n"
+            "char letter medalo 'A';\n"
+            "likho(measurement);\n"
+            "likho(letter);\n"
+        )
+        output = []
+
+        execute(link_objects([obj]), output.append)
+
+        self.assertEqual(output, ["-1.5", "A"])
+
+    def test_cli_writes_and_runs_executable_artifact(self):
+        with TemporaryDirectory() as directory:
+            source_path = Path(directory) / "sample.citu"
+            executable_path = Path(directory) / "sample.cxe"
+            source_path.write_text("likho(2 + 3);", encoding="utf-8")
+            captured = StringIO()
+            with redirect_stdout(captured):
+                status = main([str(source_path), "--exe"])
+            self.assertEqual(status, 0)
+            self.assertTrue(executable_path.is_file())
+
+            captured = StringIO()
+            with redirect_stdout(captured):
+                status = main([str(executable_path), "--execute"])
+            self.assertEqual(status, 0)
+            self.assertEqual(captured.getvalue(), "5\n")
 
 
 if __name__ == "__main__":
